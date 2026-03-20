@@ -2,160 +2,175 @@
 
 namespace App\Http\Controllers;
 
-use App\Jobs\SendProjectNotificationJob;
+use App\Http\Requests\StoreProjectRequest;
+use App\Http\Resources\ProjectResource;
+use App\Jobs\SendProjectNotification;
 use App\Models\AuditLog;
 use App\Models\Approval;
 use App\Models\Project;
+use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 
 class ProjectController extends Controller
 {
-    // ── Submit form ────────────────────────────────────────────────────────────
+    public function __construct()
+    {
+        $this->middleware('auth');
+    }
+
+    // ─────────────────────────────────────────────
+    // Dashboard
+    // ─────────────────────────────────────────────
+    public function dashboard()
+    {
+        $user  = auth()->user();
+        $stats = $this->getStats($user);
+
+        // Chart data — last 7 days
+        $chartLabels = [];
+        $chartData   = [];
+        for ($i = 6; $i >= 0; $i--) {
+            $date          = Carbon::now()->subDays($i);
+            $chartLabels[] = $date->format('M d');
+            $q             = Project::whereDate('created_at', $date->toDateString());
+            if (!$user->isAdmin()) {
+                $q->where('user_id', $user->id);
+            }
+            $chartData[] = $q->count();
+        }
+
+        $recentProjects = Project::with(['user', 'latestApproval'])
+            ->when(!$user->isAdmin(), fn($q) => $q->where('user_id', $user->id))
+            ->latest()
+            ->limit(8)
+            ->get();
+
+        return view('dashboard.index', compact(
+            'stats',
+            'chartLabels',
+            'chartData',
+            'recentProjects'
+        ));
+    }
+
+    // ─────────────────────────────────────────────
+    // My Projects List
+    // ─────────────────────────────────────────────
+    public function index(Request $request)
+    {
+        $user = auth()->user();
+
+        $query = Project::with(['user', 'latestApproval'])
+            ->when(!$user->isAdmin(), fn($q) => $q->where('user_id', $user->id))
+            ->when($request->status, fn($q) => $q->where('status', $request->status))
+            ->when($request->search, fn($q) => $q->where('title', 'like', "%{$request->search}%"))
+            ->when($request->sort === 'oldest', fn($q) => $q->oldest())
+            ->when($request->sort === 'title',  fn($q) => $q->orderBy('title'))
+            ->when(!$request->sort || $request->sort === 'newest', fn($q) => $q->latest());
+
+        $projects = $query->paginate(15)->withQueryString();
+        $stats    = $this->getStats($user);
+
+        return view('projects.index', compact('projects', 'stats'));
+    }
+
+    // ─────────────────────────────────────────────
+    // Create Form
+    // ─────────────────────────────────────────────
     public function create()
     {
         return view('projects.create');
     }
 
+    // ─────────────────────────────────────────────
+    // Store New Project
+    // ─────────────────────────────────────────────
     public function store(Request $request)
     {
-        $validated = $request->validate([
-            'title'       => ['required', 'string', 'max:255'],
-            'description' => ['required', 'string', 'min:20'],
-            'files'       => ['nullable', 'array', 'max:5'],
-            'files.*'     => ['file', 'max:10240', 'mimes:pdf,doc,docx,zip,png,jpg,jpeg'],
+        $request->validate([
+            'title'       => 'required|string|min:3|max:255',
+            'description' => 'required|string|min:10|max:5000',
+            'tags'        => 'nullable|string|max:255',
+            'files'       => 'nullable|array|max:5',
+            'files.*'     => 'file|max:10240|mimes:pdf,doc,docx,xls,xlsx,png,jpg,jpeg,zip,txt',
         ]);
 
-        // Handle file uploads
-        $filePaths = [];
+        $files = [];
         if ($request->hasFile('files')) {
             foreach ($request->file('files') as $file) {
-                $path = $file->store('projects/' . Auth::id(), 'public');
-                $filePaths[] = [
+                $path    = $file->store('projects/' . auth()->id(), 'public');
+                $files[] = [
                     'name' => $file->getClientOriginalName(),
                     'path' => $path,
                     'size' => $file->getSize(),
+                    'mime' => $file->getMimeType(),
                 ];
             }
         }
 
         $project = Project::create([
-            'user_id'     => Auth::id(),
-            'title'       => $validated['title'],
-            'description' => $validated['description'],
-            'files'       => $filePaths ?: null,
-            'status'      => 'pending',
+            'user_id'     => auth()->id(),
+            'title'       => $request->title,
+            'description' => $request->description,
+            'tags'        => $request->tags,
+            'status'      => 'submitted',
+            'files'       => $files ?: null,
         ]);
 
         // Audit log
-        AuditLog::record('submitted', Auth::id(), $project->id, "Project '{$project->title}' submitted.");
+        AuditLog::create([
+            'user_id'     => auth()->id(),
+            'project_id'  => $project->id,
+            'action'      => 'project_submitted',
+            'description' => "Project '{$project->title}' submitted.",
+            'ip_address'  => $request->ip(),
+            'user_agent'  => $request->userAgent(),
+        ]);
 
-        // Queue notification email
-        SendProjectNotificationJob::dispatch($project, 'submitted');
+        // Queue email (only if job exists)
+        try {
+            SendProjectNotification::dispatch($project, 'submitted');
+        } catch (\Exception $e) {
+            \Log::error('Email dispatch failed: ' . $e->getMessage());
+        }
 
-        return redirect()->route('dashboard')
+        return redirect()->route('projects.show', $project)
             ->with('success', 'Project submitted successfully! You will be notified once reviewed.');
     }
 
+    // ─────────────────────────────────────────────
+    // Show Single Project
+    // ─────────────────────────────────────────────
     public function show(Project $project)
     {
-        // Regular users can only see their own projects
-        if (! Auth::user()->isAdmin() && $project->user_id !== Auth::id()) {
-            abort(403);
+        // Only owner or admin can view
+        if (!auth()->user()->isAdmin() && $project->user_id !== auth()->id()) {
+            abort(403, 'Unauthorized.');
         }
 
         $project->load(['user', 'approvals.admin', 'auditLogs.user']);
-
         return view('projects.show', compact('project'));
     }
 
-    // ── Admin: approve via stored procedure ───────────────────────────────────
-    public function approve(Project $project)
+    // ─────────────────────────────────────────────
+    // Stats Helper
+    // ─────────────────────────────────────────────
+    private function getStats(User $user): array
     {
-        Gate::authorize('approve', $project);
-
-        // Call MySQL stored procedure
-        DB::statement('CALL sp_approve_project(?, ?, @status)', [$project->id, Auth::id()]);
-        $result = DB::select('SELECT @status AS status');
-        $status = $result[0]->status ?? 'failure';
-
-        if ($status !== 'success') {
-            return back()->with('error', 'Approval failed. The project may have already been processed.');
+        $q = Project::query();
+        if (!$user->isAdmin()) {
+            $q->where('user_id', $user->id);
         }
 
-        $project->refresh();
+        $total     = (clone $q)->count();
+        $submitted = (clone $q)->where('status', 'submitted')->count();
+        $pending   = (clone $q)->where('status', 'pending')->count();
+        $approved  = (clone $q)->where('status', 'approved')->count();
+        $rejected  = (clone $q)->where('status', 'rejected')->count();
 
-        // Queue approval email
-        SendProjectNotificationJob::dispatch($project, 'approved');
-
-        return back()->with('success', "Project '{$project->title}' has been approved.");
-    }
-
-    // ── Admin: reject ─────────────────────────────────────────────────────────
-    public function reject(Request $request, Project $project)
-    {
-        Gate::authorize('approve', $project);
-
-        $request->validate([
-            'reason' => ['required', 'string', 'min:10'],
-        ]);
-
-        $project->update([
-            'status'           => 'rejected',
-            'rejection_reason' => $request->reason,
-        ]);
-
-        Approval::create([
-            'project_id' => $project->id,
-            'admin_id'   => Auth::id(),
-            'action'     => 'rejected',
-            'reason'     => $request->reason,
-        ]);
-
-        AuditLog::record('rejected', Auth::id(), $project->id,
-            "Project '{$project->title}' rejected. Reason: {$request->reason}");
-
-        // Queue rejection email
-        SendProjectNotificationJob::dispatch($project, 'rejected');
-
-        return back()->with('success', "Project '{$project->title}' has been rejected.");
-    }
-
-    // ── Admin: bulk actions ───────────────────────────────────────────────────
-    public function bulkAction(Request $request)
-    {
-        Gate::authorize('bulk-action', Project::class);
-
-        $request->validate([
-            'action'      => ['required', 'in:approve,reject'],
-            'project_ids' => ['required', 'array'],
-            'reason'      => ['required_if:action,reject', 'nullable', 'string'],
-        ]);
-
-        $projects = Project::whereIn('id', $request->project_ids)
-                           ->where('status', 'pending')
-                           ->get();
-
-        foreach ($projects as $project) {
-            if ($request->action === 'approve') {
-                DB::statement('CALL sp_approve_project(?, ?, @status)', [$project->id, Auth::id()]);
-                SendProjectNotificationJob::dispatch($project->fresh(), 'approved');
-            } else {
-                $project->update(['status' => 'rejected', 'rejection_reason' => $request->reason]);
-                Approval::create([
-                    'project_id' => $project->id,
-                    'admin_id'   => Auth::id(),
-                    'action'     => 'rejected',
-                    'reason'     => $request->reason,
-                ]);
-                AuditLog::record('rejected', Auth::id(), $project->id, "Bulk rejected.");
-                SendProjectNotificationJob::dispatch($project, 'rejected');
-            }
-        }
-
-        return back()->with('success', count($projects) . ' project(s) have been ' . $request->action . 'd.');
+        return compact('total', 'submitted', 'pending', 'approved', 'rejected');
     }
 }

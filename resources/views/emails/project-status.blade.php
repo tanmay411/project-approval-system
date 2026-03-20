@@ -1,120 +1,143 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Project Status — {{ config('app.name') }}</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Project Update</title>
     <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: 'Segoe UI', Arial, sans-serif; background: #f1f5f9; color: #334155; }
+        body { margin: 0; padding: 0; background: #f1f5f9; font-family: 'Segoe UI', Arial, sans-serif; color: #374151; }
         .wrapper { max-width: 600px; margin: 40px auto; }
-        .header  {
-            background: linear-gradient(135deg, #4f46e5, #7c3aed);
-            color: white; padding: 32px 40px; border-radius: 16px 16px 0 0; text-align: center;
+        .header {
+            background: linear-gradient(135deg, #1e1b4b 0%, #4f46e5 100%);
+            padding: 32px 40px;
+            border-radius: 16px 16px 0 0;
+            text-align: center;
         }
-        .header h1  { font-size: 1.4rem; font-weight: 700; margin-top: 8px; }
-        .header .logo { font-size: 1.1rem; opacity: .85; }
-        .body   { background: #fff; padding: 40px; border-left: 1px solid #e2e8f0; border-right: 1px solid #e2e8f0; }
-        .status-box {
-            border-radius: 10px; padding: 16px 20px; margin: 24px 0; display: flex; align-items: center; gap: 12px;
+        .header h1 { color: #fff; font-size: 24px; margin: 0 0 4px; font-weight: 700; }
+        .header p { color: rgba(255,255,255,0.7); margin: 0; font-size: 14px; }
+        .body { background: #fff; padding: 40px; }
+        .status-badge {
+            display: inline-block;
+            padding: 8px 20px;
+            border-radius: 50px;
+            font-weight: 700;
+            font-size: 14px;
+            margin: 16px 0;
         }
-        .status-pending  { background: #fffbeb; border-left: 4px solid #fbbf24; }
-        .status-approved { background: #ecfdf5; border-left: 4px solid #10b981; }
-        .status-rejected { background: #fef2f2; border-left: 4px solid #ef4444; }
-        .status-icon { font-size: 1.8rem; }
-        .detail-row { display: flex; padding: 10px 0; border-bottom: 1px solid #f1f5f9; font-size: .9rem; }
-        .detail-label { width: 140px; color: #64748b; flex-shrink: 0; }
-        .detail-value { font-weight: 600; color: #1e293b; }
-        .btn-cta {
-            display: inline-block; background: #4f46e5; color: white; padding: 12px 28px;
-            border-radius: 8px; text-decoration: none; font-weight: 600; margin: 24px 0;
+        .status-submitted { background: #dbeafe; color: #1e40af; }
+        .status-approved  { background: #d1fae5; color: #065f46; }
+        .status-rejected  { background: #fee2e2; color: #991b1b; }
+        .project-card {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 20px;
+            margin: 24px 0;
         }
-        .footer { background: #f8fafc; padding: 24px 40px; text-align: center; border-radius: 0 0 16px 16px;
-                  border: 1px solid #e2e8f0; border-top: none; font-size: .8rem; color: #94a3b8; }
+        .project-card h3 { margin: 0 0 8px; font-size: 16px; color: #1e1b4b; }
+        .project-card p { margin: 0; color: #64748b; font-size: 14px; line-height: 1.6; }
+        .reason-box {
+            background: #fff7ed;
+            border-left: 4px solid #f59e0b;
+            border-radius: 0 8px 8px 0;
+            padding: 16px;
+            margin: 20px 0;
+        }
+        .reason-box h4 { margin: 0 0 8px; color: #92400e; font-size: 14px; }
+        .reason-box p { margin: 0; color: #78350f; font-size: 14px; }
+        .btn {
+            display: inline-block;
+            background: linear-gradient(135deg, #4f46e5, #6366f1);
+            color: #fff;
+            text-decoration: none;
+            padding: 12px 28px;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 14px;
+            margin: 16px 0;
+        }
+        .meta { color: #94a3b8; font-size: 12px; margin-top: 8px; }
+        .footer {
+            background: #f8fafc;
+            border-top: 1px solid #e2e8f0;
+            padding: 24px 40px;
+            text-align: center;
+            border-radius: 0 0 16px 16px;
+            color: #94a3b8;
+            font-size: 12px;
+        }
     </style>
 </head>
 <body>
 <div class="wrapper">
     <div class="header">
-        <div class="logo">{{ config('app.name') }}</div>
         <h1>
-            @if($event === 'submitted')   📋 Project Received
+            @if($event === 'submitted') 📋 Project Submitted
             @elseif($event === 'approved') 🎉 Project Approved!
-            @else                          ❌ Project Update
+            @elseif($event === 'rejected') ❌ Project Rejected
             @endif
         </h1>
+        <p>ProjectFlow — Project Management System</p>
     </div>
 
     <div class="body">
-        <p>Hello <strong>{{ $project->user->name }}</strong>,</p>
+        <p style="font-size:16px">Hi <strong>{{ $userName }}</strong>,</p>
 
-        <p style="margin-top:12px;line-height:1.7;">
-            @if($event === 'submitted')
-                We've received your project submission and it is now <strong>under review</strong>.
-                Our team will evaluate it and get back to you as soon as possible.
-            @elseif($event === 'approved')
-                Great news! Your project has been <strong>approved</strong> by our admin team.
-                You may proceed to the next steps.
-            @else
-                After careful review, your project has been <strong>rejected</strong>.
-                Please see the reason below and feel free to revise and resubmit.
-            @endif
-        </p>
-
-        {{-- Status Box --}}
-        <div class="status-box status-{{ $event === 'submitted' ? 'pending' : $event }}">
-            <div class="status-icon">
-                @if($event === 'submitted')   ⏳
-                @elseif($event === 'approved') ✅
-                @else                          🚫
-                @endif
-            </div>
-            <div>
-                <strong style="text-transform:uppercase;font-size:.8rem;letter-spacing:.05em;">
-                    Status: {{ $event === 'submitted' ? 'Pending Review' : ucfirst($event) }}
-                </strong>
-            </div>
+        @if($event === 'submitted')
+        <p>Your project has been successfully submitted and is now <strong>pending review</strong> by our admin team. You'll be notified once a decision has been made.</p>
+        <div style="text-align:center">
+            <span class="status-badge status-submitted">⏳ Under Review</span>
         </div>
 
-        {{-- Project Details --}}
-        <div style="border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;margin-bottom:20px;">
-            <div class="detail-row" style="padding:10px 16px;">
-                <span class="detail-label">Project Name</span>
-                <span class="detail-value">{{ $project->title }}</span>
-            </div>
-            <div class="detail-row" style="padding:10px 16px;">
-                <span class="detail-label">Project ID</span>
-                <span class="detail-value">#{{ $project->id }}</span>
-            </div>
-            <div class="detail-row" style="padding:10px 16px;">
-                <span class="detail-label">Submitted</span>
-                <span class="detail-value">{{ $project->created_at->format('M d, Y h:i A') }}</span>
-            </div>
-            <div class="detail-row" style="padding:10px 16px;border-bottom:none;">
-                <span class="detail-label">Last Updated</span>
-                <span class="detail-value">{{ $project->updated_at->format('M d, Y h:i A') }}</span>
-            </div>
+        @elseif($event === 'approved')
+        <p>Congratulations! Your project has been <strong>approved</strong>. Great work!</p>
+        <div style="text-align:center">
+            <span class="status-badge status-approved">✅ Approved</span>
         </div>
-
-        {{-- Rejection reason --}}
-        @if($event === 'rejected' && $project->rejection_reason)
-        <div style="background:#fef2f2;border-radius:8px;padding:16px;margin-bottom:20px;">
-            <strong style="color:#991b1b;display:block;margin-bottom:6px;">Rejection Reason:</strong>
-            <p style="color:#7f1d1d;margin:0;font-size:.9rem;">{{ $project->rejection_reason }}</p>
-        </div>
+        @if($adminName)
+        <p class="meta" style="text-align:center">Reviewed by <strong>{{ $adminName }}</strong></p>
         @endif
 
-        <a href="{{ url('/projects/' . $project->id) }}" class="btn-cta">View Project Details →</a>
+        @elseif($event === 'rejected')
+        <p>After review, your project submission has been <strong>rejected</strong>. Please see the reason below and feel free to make improvements and resubmit.</p>
+        <div style="text-align:center">
+            <span class="status-badge status-rejected">❌ Rejected</span>
+        </div>
+        @if($reason)
+        <div class="reason-box">
+            <h4>⚠️ Rejection Reason</h4>
+            <p>{{ $reason }}</p>
+        </div>
+        @endif
+        @if($adminName)
+        <p class="meta">Reviewed by <strong>{{ $adminName }}</strong></p>
+        @endif
+        @endif
 
-        <p style="margin-top:20px;font-size:.85rem;color:#64748b;line-height:1.7;">
-            If you have any questions, please contact our support team. This is an automated notification
-            from the {{ config('app.name') }} system.
+        <div class="project-card">
+            <h3>📁 {{ $project->title }}</h3>
+            <p>{{ Str::limit($project->description, 200) }}</p>
+            @if($project->tags)
+            <p style="margin-top:8px;font-size:12px;color:#94a3b8">Tags: {{ $project->tags }}</p>
+            @endif
+        </div>
+
+        <p style="text-align:center">
+            <a href="{{ url('/projects/' . $project->id) }}" class="btn">View Project Details →</a>
+        </p>
+
+        <p class="meta">Action timestamp: {{ $timestamp }}</p>
+
+        <hr style="border:none;border-top:1px solid #e2e8f0;margin:24px 0">
+        <p style="color:#94a3b8;font-size:13px">
+            If you have questions, please contact your system administrator.
+            This is an automated message — please do not reply directly to this email.
         </p>
     </div>
 
     <div class="footer">
-        <p>&copy; {{ date('Y') }} {{ config('app.name') }}. All rights reserved.</p>
-        <p style="margin-top:4px;">This email was sent to {{ $project->user->email }}</p>
+        <p>© {{ date('Y') }} ProjectFlow. All rights reserved.</p>
+        <p>You're receiving this because you have an account on ProjectFlow.</p>
     </div>
 </div>
 </body>

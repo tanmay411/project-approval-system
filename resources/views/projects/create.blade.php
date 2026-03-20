@@ -1,203 +1,267 @@
 @extends('layouts.app')
-
-@section('title', 'Submit Project')
+@section('title', 'Submit Project - ProjectFlow')
+@section('breadcrumb')
+<li class="breadcrumb-item"><a href="{{ route('projects.index') }}" class="text-decoration-none">Projects</a></li>
+<li class="breadcrumb-item active">New Project</li>
+@endsection
 
 @section('content')
-
-<div class="page-header">
-    <nav aria-label="breadcrumb">
-        <ol class="breadcrumb small mb-1">
-            <li class="breadcrumb-item"><a href="{{ route('dashboard') }}">Dashboard</a></li>
-            <li class="breadcrumb-item active">Submit Project</li>
-        </ol>
-    </nav>
-    <h1><i class="bi bi-plus-circle me-2 text-primary"></i>Submit New Project</h1>
-    <p class="text-muted small mb-0">Fill in all required fields. You will receive an email confirmation.</p>
-</div>
-
 <div class="row justify-content-center">
     <div class="col-lg-8">
-        <div class="stat-card">
-            <form method="POST" action="{{ route('projects.store') }}"
-                  enctype="multipart/form-data" id="submitForm" novalidate>
-                @csrf
-
-                {{-- Title --}}
+        <div class="card border-0 shadow-sm" style="border-radius:16px">
+            <div class="card-body p-4 p-md-5">
                 <div class="mb-4">
-                    <label for="title" class="form-label fw-semibold">
-                        Project Title <span class="text-danger">*</span>
-                    </label>
-                    <input type="text" name="title" id="title"
-                           class="form-control form-control-lg @error('title') is-invalid @enderror"
-                           value="{{ old('title') }}"
-                           placeholder="Enter a clear, descriptive project title"
-                           maxlength="255" required>
-                    <div class="d-flex justify-content-between mt-1">
-                        @error('title')
-                            <div class="text-danger small">{{ $message }}</div>
-                        @else
-                            <div class="form-text">Max 255 characters</div>
-                        @enderror
-                        <small class="text-muted" id="titleCount">0 / 255</small>
+                    <h5 class="fw-700 mb-1" style="color:#1e1b4b">
+                        <i class="bi bi-folder-plus me-2" style="color:#4f46e5"></i>Submit New Project
+                    </h5>
+                    <p class="text-muted small mb-0">Fill in the details below to submit your project for review.</p>
+                </div>
+
+                <!-- Progress Bar -->
+                <div class="mb-4">
+                    <div class="d-flex justify-content-between small text-muted mb-1">
+                        <span>Form Completion</span>
+                        <span id="completionText">0%</span>
+                    </div>
+                    <div class="progress" style="height:6px;border-radius:3px">
+                        <div id="completionBar" class="progress-bar" style="width:0%;background:#4f46e5;transition:width 0.3s"></div>
                     </div>
                 </div>
 
-                {{-- Description --}}
-                <div class="mb-4">
-                    <label for="description" class="form-label fw-semibold">
-                        Project Description <span class="text-danger">*</span>
-                    </label>
-                    <textarea name="description" id="description" rows="6"
-                              class="form-control @error('description') is-invalid @enderror"
-                              placeholder="Describe your project goals, scope, and expected outcomes… (min 20 characters)"
-                              minlength="20" required>{{ old('description') }}</textarea>
-                    <div class="d-flex justify-content-between mt-1">
-                        @error('description')
-                            <div class="text-danger small">{{ $message }}</div>
-                        @else
-                            <div class="form-text">Minimum 20 characters</div>
-                        @enderror
-                        <small id="descCount" class="text-muted">0 characters</small>
-                    </div>
-                </div>
+                <form method="POST" action="{{ route('projects.store') }}" enctype="multipart/form-data"
+                      id="projectForm" novalidate>
+                    @csrf
 
-                {{-- File Upload --}}
-                <div class="mb-4">
-                    <label class="form-label fw-semibold">Attachments</label>
-                    <div class="upload-area border rounded-3 p-4 text-center position-relative @error('files') border-danger @enderror"
-                         id="uploadArea" style="border-style:dashed!important; cursor:pointer; transition:.2s">
-                        <input type="file" name="files[]" id="fileInput" multiple class="position-absolute top-0 start-0 w-100 h-100 opacity-0" style="cursor:pointer"
-                               accept=".pdf,.doc,.docx,.zip,.png,.jpg,.jpeg">
-                        <i class="bi bi-cloud-upload fs-1 text-muted"></i>
-                        <p class="mb-0 mt-2 fw-medium">Drop files here or click to upload</p>
-                        <p class="text-muted small mb-0">PDF, DOC, DOCX, ZIP, PNG, JPG — max 10MB each, up to 5 files</p>
+                    <!-- Title -->
+                    <div class="mb-4">
+                        <label class="form-label">Project Title <span class="text-danger">*</span></label>
+                        <input type="text" name="title" id="titleField"
+                               class="form-control @error('title') is-invalid @enderror"
+                               placeholder="Enter a clear, descriptive project title"
+                               value="{{ old('title') }}" required maxlength="255">
+                        <div class="d-flex justify-content-between mt-1">
+                            <div class="invalid-feedback d-block" id="titleError" style="display:none!important"></div>
+                            @error('title')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                            <small class="text-muted ms-auto"><span id="titleCount">0</span>/255</small>
+                        </div>
                     </div>
-                    @error('files')
+
+                    <!-- Description -->
+                    <div class="mb-4">
+                        <label class="form-label">Project Description <span class="text-danger">*</span></label>
+                        <textarea name="description" id="descField"
+                                  class="form-control @error('description') is-invalid @enderror"
+                                  rows="5" placeholder="Describe your project in detail — goals, approach, expected outcomes..."
+                                  required maxlength="5000">{{ old('description') }}</textarea>
+                        <div class="d-flex justify-content-between mt-1">
+                            <div id="descError" class="text-danger small" style="display:none"></div>
+                            @error('description')<div class="text-danger small">{{ $message }}</div>@enderror
+                            <small class="text-muted ms-auto"><span id="descCount">0</span>/5000</small>
+                        </div>
+                    </div>
+
+                    <!-- File Upload -->
+                    <div class="mb-4">
+                        <label class="form-label">Attachments</label>
+                        <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()">
+                            <input type="file" name="files[]" id="fileInput" multiple class="d-none"
+                                   accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.zip,.txt">
+                            <i class="bi bi-cloud-upload mb-2 d-block"></i>
+                            <p class="mb-1 fw-semibold" style="color:#475569">Drop files here or click to browse</p>
+                            <p class="text-muted small mb-0">PDF, DOC, DOCX, XLS, PNG, JPG, ZIP — Max 10MB each, up to 5 files</p>
+                        </div>
+
+                        <!-- File List -->
+                        <div id="fileList" class="mt-3" style="display:none">
+                            <div class="small fw-semibold text-muted mb-2">Selected Files:</div>
+                            <div id="fileItems"></div>
+                        </div>
+                        @error('files.*')
                         <div class="text-danger small mt-1">{{ $message }}</div>
-                    @enderror
-                    <div id="fileList" class="mt-2"></div>
-                </div>
+                        @enderror
+                    </div>
 
-                {{-- Real-time validation indicator --}}
-                <div id="formStatus" class="d-none alert alert-info small py-2">
-                    <i class="bi bi-info-circle me-1"></i>
-                    <span id="formStatusText"></span>
-                </div>
+                    <!-- Tags (optional) -->
+                    <div class="mb-4">
+                        <label class="form-label">Tags <span class="text-muted small fw-normal">(Optional)</span></label>
+                        <input type="text" name="tags" class="form-control"
+                               placeholder="e.g. web, mobile, research (comma-separated)"
+                               value="{{ old('tags') }}">
+                        <div class="form-text small text-muted">Add relevant tags to help categorize your project.</div>
+                    </div>
 
-                <div class="d-flex gap-2">
-                    <button type="submit" class="btn btn-primary px-4" id="submitBtn">
-                        <span id="btnText"><i class="bi bi-send me-2"></i>Submit Project</span>
-                        <span id="btnSpinner" class="d-none">
-                            <span class="spinner-border spinner-border-sm me-2"></span>Submitting…
-                        </span>
-                    </button>
-                    <a href="{{ route('dashboard') }}" class="btn btn-outline-secondary px-4">Cancel</a>
-                </div>
+                    <!-- Notice -->
+                    <div class="alert border-0 mb-4" style="background:#eef2ff;border-radius:10px">
+                        <div class="d-flex gap-2">
+                            <i class="bi bi-info-circle-fill" style="color:#4f46e5;margin-top:2px"></i>
+                            <div>
+                                <div class="small fw-semibold" style="color:#1e1b4b">Submission Note</div>
+                                <div class="small text-muted">Your project will be reviewed by an admin. You'll receive an email notification once a decision is made.</div>
+                            </div>
+                        </div>
+                    </div>
 
-            </form>
-        </div>
-
-        {{-- Info box --}}
-        <div class="alert alert-light border mt-3">
-            <h6 class="fw-semibold"><i class="bi bi-info-circle me-2 text-primary"></i>What happens next?</h6>
-            <ol class="mb-0 small text-muted">
-                <li>Your project is submitted with <strong>Pending</strong> status.</li>
-                <li>You'll receive a confirmation email immediately.</li>
-                <li>An admin will review and approve or reject your submission.</li>
-                <li>You'll receive another email with the decision and any feedback.</li>
-            </ol>
+                    <div class="d-flex gap-3 justify-content-end">
+                        <a href="{{ route('projects.index') }}" class="btn btn-light px-4" style="border-radius:8px">
+                            Cancel
+                        </a>
+                        <button type="submit" class="btn px-5" id="submitBtn"
+                                style="background:#4f46e5;color:#fff;border-radius:8px;font-weight:600">
+                            <span id="submitText"><i class="bi bi-send me-2"></i>Submit Project</span>
+                            <span id="submitSpinner" class="d-none">
+                                <span class="spinner-border spinner-border-sm me-2"></span>Submitting...
+                            </span>
+                        </button>
+                    </div>
+                </form>
+            </div>
         </div>
     </div>
 </div>
+@endsection
 
 @push('scripts')
 <script>
-    // Character counters with real-time validation
-    const title = document.getElementById('title');
-    const desc  = document.getElementById('description');
+const titleField = document.getElementById('titleField');
+const descField  = document.getElementById('descField');
+const fileInput  = document.getElementById('fileInput');
+const uploadZone = document.getElementById('uploadZone');
+let selectedFiles = [];
 
-    title.addEventListener('input', function() {
-        document.getElementById('titleCount').textContent = this.value.length + ' / 255';
-        validateForm();
-    });
+// Character counters + completion
+function updateCompletion() {
+    let filled = 0;
+    if (titleField.value.trim().length >= 3) filled++;
+    if (descField.value.trim().length >= 10) filled++;
+    const pct = Math.round((filled / 2) * 100);
+    document.getElementById('completionBar').style.width = pct + '%';
+    document.getElementById('completionText').textContent = pct + '%';
+    document.getElementById('completionBar').style.background = pct === 100 ? '#22c55e' : '#4f46e5';
+}
 
-    desc.addEventListener('input', function() {
-        const n = this.value.length;
-        const el = document.getElementById('descCount');
-        el.textContent = n + ' characters';
-        el.className = n < 20 ? 'text-danger small' : 'text-success small';
-        validateForm();
-    });
+titleField.addEventListener('input', function() {
+    document.getElementById('titleCount').textContent = this.value.length;
+    const err = document.getElementById('titleError');
+    if (this.value.trim().length < 3 && this.value.length > 0) {
+        err.textContent = 'Title must be at least 3 characters.';
+        err.style.display = 'block';
+        this.classList.add('is-invalid');
+    } else {
+        err.style.display = 'none';
+        this.classList.remove('is-invalid');
+    }
+    updateCompletion();
+});
 
-    function validateForm() {
-        const titleOk = title.value.length >= 3;
-        const descOk  = desc.value.length >= 20;
-        const btn     = document.getElementById('submitBtn');
-        const status  = document.getElementById('formStatus');
-        const statusT = document.getElementById('formStatusText');
+descField.addEventListener('input', function() {
+    document.getElementById('descCount').textContent = this.value.length;
+    const err = document.getElementById('descError');
+    if (this.value.trim().length < 10 && this.value.length > 0) {
+        err.textContent = 'Description must be at least 10 characters.';
+        err.style.display = 'block';
+        this.classList.add('is-invalid');
+    } else {
+        err.style.display = 'none';
+        this.classList.remove('is-invalid');
+    }
+    updateCompletion();
+});
 
-        if (!titleOk || !descOk) {
-            status.className = 'alert alert-warning small py-2';
-            const msgs = [];
-            if (!titleOk) msgs.push('title (min 3 chars)');
-            if (!descOk)  msgs.push('description (min 20 chars)');
-            statusT.textContent = 'Still needed: ' + msgs.join(', ');
-            status.classList.remove('d-none');
-        } else {
-            status.className = 'alert alert-success small py-2';
-            statusT.textContent = 'All required fields complete — ready to submit!';
-            status.classList.remove('d-none');
+// File Drag & Drop
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('dragover'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('dragover'));
+uploadZone.addEventListener('drop', e => {
+    e.preventDefault();
+    uploadZone.classList.remove('dragover');
+    handleFiles(Array.from(e.dataTransfer.files));
+});
+
+fileInput.addEventListener('change', function() {
+    handleFiles(Array.from(this.files));
+});
+
+function handleFiles(files) {
+    const maxSize = 10 * 1024 * 1024;
+    const allowed = ['pdf','doc','docx','xls','xlsx','png','jpg','jpeg','zip','txt'];
+
+    files.forEach(file => {
+        const ext = file.name.split('.').pop().toLowerCase();
+        if (!allowed.includes(ext)) { toastr.error(`${file.name}: unsupported file type.`); return; }
+        if (file.size > maxSize) { toastr.error(`${file.name}: exceeds 10MB limit.`); return; }
+        if (selectedFiles.length >= 5) { toastr.warning('Maximum 5 files allowed.'); return; }
+        if (!selectedFiles.find(f => f.name === file.name && f.size === file.size)) {
+            selectedFiles.push(file);
         }
+    });
+    renderFileList();
+    updateFileInput();
+}
+
+function renderFileList() {
+    const container = document.getElementById('fileItems');
+    const listDiv = document.getElementById('fileList');
+    if (!selectedFiles.length) { listDiv.style.display = 'none'; return; }
+    listDiv.style.display = 'block';
+    container.innerHTML = selectedFiles.map((f, i) => {
+        const icons = { pdf:'bi-file-pdf text-danger', doc:'bi-file-word text-primary',
+                        docx:'bi-file-word text-primary', xls:'bi-file-excel text-success',
+                        xlsx:'bi-file-excel text-success', png:'bi-file-image text-info',
+                        jpg:'bi-file-image text-info', jpeg:'bi-file-image text-info',
+                        zip:'bi-file-zip text-warning', txt:'bi-file-text text-secondary' };
+        const ext = f.name.split('.').pop().toLowerCase();
+        const icon = icons[ext] || 'bi-file text-muted';
+        const size = f.size > 1024*1024 ? (f.size/1024/1024).toFixed(1)+' MB' : Math.round(f.size/1024)+' KB';
+        return `<div class="d-flex align-items-center justify-content-between p-2 mb-1 rounded" style="background:#f8fafc;border:1px solid #e2e8f0">
+            <div class="d-flex align-items-center gap-2">
+                <i class="bi ${icon} fs-5"></i>
+                <div>
+                    <div class="small fw-semibold">${f.name}</div>
+                    <div class="text-muted" style="font-size:0.7rem">${size}</div>
+                </div>
+            </div>
+            <button type="button" class="btn btn-sm btn-light text-danger p-1" onclick="removeFile(${i})">
+                <i class="bi bi-x"></i>
+            </button>
+        </div>`;
+    }).join('');
+}
+
+function removeFile(i) {
+    selectedFiles.splice(i, 1);
+    renderFileList();
+    updateFileInput();
+}
+
+function updateFileInput() {
+    const dt = new DataTransfer();
+    selectedFiles.forEach(f => dt.items.add(f));
+    fileInput.files = dt.files;
+}
+
+// Submit
+document.getElementById('projectForm').addEventListener('submit', function(e) {
+    let valid = true;
+    if (titleField.value.trim().length < 3) {
+        titleField.classList.add('is-invalid');
+        valid = false;
     }
-
-    // File upload UI
-    const fileInput  = document.getElementById('fileInput');
-    const fileList   = document.getElementById('fileList');
-    const uploadArea = document.getElementById('uploadArea');
-
-    uploadArea.addEventListener('dragover', e => {
-        e.preventDefault();
-        uploadArea.style.background = '#f0eeff';
-        uploadArea.style.borderColor = '#4f46e5';
-    });
-    uploadArea.addEventListener('dragleave', () => {
-        uploadArea.style.background = '';
-        uploadArea.style.borderColor = '';
-    });
-    uploadArea.addEventListener('drop', e => {
-        e.preventDefault();
-        uploadArea.style.background = '';
-        fileInput.files = e.dataTransfer.files;
-        renderFiles();
-    });
-
-    fileInput.addEventListener('change', renderFiles);
-
-    function renderFiles() {
-        const files = fileInput.files;
-        if (!files.length) { fileList.innerHTML = ''; return; }
-        let html = '<div class="list-group list-group-flush border rounded-3 mt-2">';
-        [...files].forEach((f, i) => {
-            const size = f.size > 1048576 ? (f.size/1048576).toFixed(1)+'MB' : Math.round(f.size/1024)+'KB';
-            html += `<div class="list-group-item d-flex align-items-center gap-2 py-2">
-                <i class="bi bi-file-earmark text-primary"></i>
-                <span class="small flex-fill">${f.name}</span>
-                <span class="badge bg-light text-muted">${size}</span>
-            </div>`;
-        });
-        html += '</div>';
-        fileList.innerHTML = html;
+    if (descField.value.trim().length < 10) {
+        descField.classList.add('is-invalid');
+        valid = false;
     }
+    if (!valid) {
+        e.preventDefault();
+        toastr.error('Please fix the errors before submitting.');
+        return;
+    }
+    document.getElementById('submitText').classList.add('d-none');
+    document.getElementById('submitSpinner').classList.remove('d-none');
+    document.getElementById('submitBtn').disabled = true;
+});
 
-    // Loading state on submit
-    document.getElementById('submitForm').addEventListener('submit', function(e) {
-        const titleVal = title.value.trim();
-        const descVal  = desc.value.trim();
-        if (!titleVal || descVal.length < 20) { e.preventDefault(); return; }
-        document.getElementById('btnText').classList.add('d-none');
-        document.getElementById('btnSpinner').classList.remove('d-none');
-        document.getElementById('submitBtn').disabled = true;
-    });
+// Initialize counts
+document.getElementById('titleCount').textContent = titleField.value.length;
+document.getElementById('descCount').textContent = descField.value.length;
+updateCompletion();
 </script>
 @endpush
-@endsection

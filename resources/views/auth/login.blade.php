@@ -1,93 +1,87 @@
-@extends('layouts.auth')
-
-@section('title', 'Login')
+@extends('layouts.app')
+@section('title', 'Login - ProjectFlow')
 
 @section('content')
-<h4 class="fw-bold text-center mb-1">Welcome back</h4>
-<p class="text-muted text-center small mb-4">Sign in to your account</p>
-
-<form method="POST" action="{{ route('login') }}" id="loginForm">
-    @csrf
-
-    <div class="mb-3">
-        <label class="form-label fw-medium small" for="email">Email Address</label>
-        <div class="input-group">
-            <span class="input-group-text"><i class="bi bi-envelope text-muted"></i></span>
-            <input type="email" name="email" id="email"
-                   class="form-control @error('email') is-invalid @enderror"
-                   value="{{ old('email') }}"
-                   placeholder="you@example.com" required autofocus>
-            @error('email')
-                <div class="invalid-feedback">{{ $message }}</div>
-            @enderror
+<div class="auth-wrapper">
+    <div class="auth-card">
+        <div class="text-center mb-4">
+            <div class="auth-logo mb-2"><i class="bi bi-layers-fill"></i></div>
+            <h4 class="fw-700 mb-1" style="color:#1e1b4b">Welcome Back</h4>
+            <p class="text-muted small">Sign in to your ProjectFlow account</p>
         </div>
-    </div>
 
-    <div class="mb-4">
-        <label class="form-label fw-medium small" for="password">Password</label>
-        <div class="input-group">
-            <span class="input-group-text"><i class="bi bi-lock text-muted"></i></span>
-            <input type="password" name="password" id="password"
-                   class="form-control @error('password') is-invalid @enderror"
-                   placeholder="Enter your password" required>
-            <button class="btn btn-outline-secondary" type="button" id="togglePassword">
-                <i class="bi bi-eye" id="eyeIcon"></i>
+        @if($errors->any())
+        <div class="alert alert-danger border-0 rounded-3 py-2 small">
+            <i class="bi bi-exclamation-circle me-1"></i>{{ $errors->first() }}
+        </div>
+        @endif
+
+        <form method="POST" action="{{ route('login') }}" id="loginForm" novalidate>
+            @csrf
+            <div class="mb-3">
+                <label class="form-label">Email Address</label>
+                <div class="input-group">
+                    <span class="input-group-text bg-light border-end-0"><i class="bi bi-envelope text-muted"></i></span>
+                    <input type="email" name="email" class="form-control border-start-0 ps-0 @error('email') is-invalid @enderror"
+                           placeholder="you@example.com" value="{{ old('email') }}" required autofocus>
+                </div>
+            </div>
+            <div class="mb-3">
+                <label class="form-label d-flex justify-content-between">
+                    Password
+                    @if(Route::has('password.request'))
+                    <a href="{{ route('password.request') }}" class="text-primary small text-decoration-none">Forgot password?</a>
+                    @endif
+                </label>
+                <div class="input-group">
+                    <span class="input-group-text bg-light border-end-0"><i class="bi bi-lock text-muted"></i></span>
+                    <input type="password" name="password" id="passwordField"
+                           class="form-control border-start-0 border-end-0 ps-0 @error('password') is-invalid @enderror"
+                           placeholder="••••••••" required>
+                    <button type="button" class="input-group-text bg-light" onclick="togglePassword()">
+                        <i class="bi bi-eye" id="eyeIcon"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="mb-3 form-check">
+                <input type="checkbox" class="form-check-input" name="remember" id="remember">
+                <label class="form-check-label small" for="remember">Remember me for 30 days</label>
+            </div>
+            <button type="submit" class="btn btn-primary-custom w-100" id="loginBtn">
+                <span id="loginText"><i class="bi bi-box-arrow-in-right me-2"></i>Sign In</span>
+                <span id="loginSpinner" class="d-none">
+                    <span class="spinner-border spinner-border-sm me-2"></span>Signing in...
+                </span>
             </button>
-            @error('password')
-                <div class="invalid-feedback">{{ $message }}</div>
-            @enderror
-        </div>
+        </form>
+
+        <hr class="my-4">
+        <p class="text-center small text-muted mb-0">
+            Don't have an account?
+            <a href="{{ route('register') }}" class="text-primary fw-semibold text-decoration-none">Create one free</a>
+        </p>
     </div>
-
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <div class="form-check">
-            <input class="form-check-input" type="checkbox" name="remember" id="remember">
-            <label class="form-check-label small text-muted" for="remember">Remember me</label>
-        </div>
-    </div>
-
-    <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold" id="submitBtn">
-        <span id="btnText"><i class="bi bi-box-arrow-in-right me-2"></i>Sign In</span>
-        <span id="btnSpinner" class="d-none">
-            <span class="spinner-border spinner-border-sm me-2"></span>Signing in...
-        </span>
-    </button>
-</form>
-
-<hr class="my-4">
-<p class="text-center text-muted small mb-0">
-    Don't have an account?
-    <a href="{{ route('register') }}" class="text-primary fw-semibold">Create one</a>
-</p>
-
-{{-- Demo credentials hint --}}
-<div class="alert alert-light border mt-3 py-2 small">
-    <strong>Demo Credentials:</strong><br>
-    Admin: <code>admin@example.com</code> / <code>password</code><br>
-    User: <code>alice@example.com</code> / <code>password</code>
 </div>
+@endsection
 
 @push('scripts')
 <script>
-    // Toggle password visibility
-    document.getElementById('togglePassword').addEventListener('click', function () {
-        const pwd = document.getElementById('password');
-        const icon = document.getElementById('eyeIcon');
-        if (pwd.type === 'password') {
-            pwd.type = 'text';
-            icon.className = 'bi bi-eye-slash';
-        } else {
-            pwd.type = 'password';
-            icon.className = 'bi bi-eye';
-        }
-    });
+function togglePassword() {
+    const field = document.getElementById('passwordField');
+    const icon = document.getElementById('eyeIcon');
+    if (field.type === 'password') {
+        field.type = 'text';
+        icon.className = 'bi bi-eye-slash';
+    } else {
+        field.type = 'password';
+        icon.className = 'bi bi-eye';
+    }
+}
 
-    // Loading state on submit
-    document.getElementById('loginForm').addEventListener('submit', function () {
-        document.getElementById('btnText').classList.add('d-none');
-        document.getElementById('btnSpinner').classList.remove('d-none');
-        document.getElementById('submitBtn').disabled = true;
-    });
+document.getElementById('loginForm').addEventListener('submit', function() {
+    document.getElementById('loginText').classList.add('d-none');
+    document.getElementById('loginSpinner').classList.remove('d-none');
+    document.getElementById('loginBtn').disabled = true;
+});
 </script>
 @endpush
-@endsection

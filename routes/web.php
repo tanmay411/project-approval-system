@@ -1,41 +1,41 @@
 <?php
 
-use App\Http\Controllers\Auth\LoginController;
-use App\Http\Controllers\Auth\RegisterController;
-use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\AdminController;
 use App\Http\Controllers\ProjectController;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
-// ── Public ────────────────────────────────────────────────────────────────────
-Route::get('/', fn () => view('welcome'))->name('home');
+Auth::routes();
 
-// ── Auth ──────────────────────────────────────────────────────────────────────
-Route::middleware('guest')->group(function () {
-    Route::get('/login',    [LoginController::class, 'showLoginForm'])->name('login');
-    Route::post('/login',   [LoginController::class, 'login']);
-    Route::get('/register', [RegisterController::class, 'showRegistrationForm'])->name('register');
-    Route::post('/register',[RegisterController::class, 'register']);
-});
-
-Route::post('/logout', [LoginController::class, 'logout'])
-    ->middleware('auth')
-    ->name('logout');
-
-// ── Authenticated ─────────────────────────────────────────────────────────────
 Route::middleware('auth')->group(function () {
 
-    // Dashboard
-    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/',          [ProjectController::class, 'dashboard'])->name('dashboard');
+    Route::get('/dashboard', [ProjectController::class, 'dashboard'])->name('dashboard.index');
 
-    // Project submission (all authenticated users)
-    Route::get('/projects/create',  [ProjectController::class, 'create'])->name('projects.create');
-    Route::post('/projects',        [ProjectController::class, 'store'])->name('projects.store');
-    Route::get('/projects/{project}',[ProjectController::class, 'show'])->name('projects.show');
+    Route::get('/projects',           [ProjectController::class, 'index'])->name('projects.index');
+    Route::get('/projects/create',    [ProjectController::class, 'create'])->name('projects.create');
+    Route::post('/projects',          [ProjectController::class, 'store'])->name('projects.store');
+    Route::get('/projects/{project}', [ProjectController::class, 'show'])->name('projects.show');
 
-    // Admin-only routes
-    Route::middleware('admin')->group(function () {
-        Route::post('/projects/{project}/approve',  [ProjectController::class, 'approve'])->name('projects.approve');
-        Route::post('/projects/{project}/reject',   [ProjectController::class, 'reject'])->name('projects.reject');
-        Route::post('/projects/bulk-action',        [ProjectController::class, 'bulkAction'])->name('projects.bulk');
-    });
+    Route::patch('/projects/{project}/approve', [AdminController::class, 'approveProject'])->name('projects.approve');
+    Route::patch('/projects/{project}/reject',  [AdminController::class, 'rejectProject'])->name('projects.reject');
+
+    Route::get('/admin/projects',              [AdminController::class, 'projectsIndex'])->name('admin.projects.index');
+    Route::get('/admin/projects/{project}',    [AdminController::class, 'projectShow'])->name('admin.projects.show');
+    Route::post('/admin/projects/bulk-action', [AdminController::class, 'bulkAction'])->name('admin.projects.bulk-action');
+    Route::get('/admin/users',                 [AdminController::class, 'usersIndex'])->name('admin.users.index');
+    Route::get('/admin/audit-logs',            [AdminController::class, 'auditLogs'])->name('admin.audit-logs');
+
+    Route::get('/notifications/{id}/read', function ($id) {
+        $n = auth()->user()->notifications()->findOrFail($id);
+        $n->markAsRead();
+        return redirect($n->data['url'] ?? '/dashboard');
+    })->name('notifications.read');
+
+    Route::get('/notifications/mark-all-read', function () {
+        auth()->user()->unreadNotifications->markAsRead();
+        return back()->with('success', 'All notifications marked as read.');
+    })->name('notifications.markAllRead');
+
+    Route::get('/profile', fn() => view('profile.edit'))->name('profile.edit');
 });
